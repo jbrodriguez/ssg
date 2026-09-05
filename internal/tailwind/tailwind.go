@@ -12,23 +12,27 @@ import (
 // ErrMissing is returned by Check when tailwindcss is not found.
 var ErrMissing = errors.New("tailwindcss binary not found — install via 'brew install tailwindcss'")
 
-// preferredPaths are checked before exec.LookPath so that a stale rbenv/npm
-// shim doesn't shadow the Homebrew install.
-var preferredPaths = []string{
-	"/opt/homebrew/bin/tailwindcss", // Apple Silicon Homebrew
-	"/usr/local/bin/tailwindcss",    // Intel Homebrew / manual install
+// preferredPaths returns locations checked before exec.LookPath so that a
+// standalone install and Homebrew take precedence over stale npm shims.
+func preferredPaths(home string) []string {
+	return []string{
+		home + "/.local/bin/tailwindcss", // Standalone CLI
+		"/opt/homebrew/bin/tailwindcss",  // Apple Silicon Homebrew
+		"/usr/local/bin/tailwindcss",     // Intel Homebrew / manual install
+	}
 }
 
-// Check returns the path to a tailwindcss binary, preferring Homebrew over
-// whatever happens to be on PATH (since rbenv shims often shadow it).
-// The TAILWINDCSS env var, if set, takes precedence over both.
+// Check returns the path to a tailwindcss binary, preferring a standalone
+// install, then Homebrew, over whatever happens to be on PATH. The
+// TAILWINDCSS env var, if set, takes precedence over all discovered paths.
 func Check() (string, error) {
 	if v := os.Getenv("TAILWINDCSS"); v != "" {
 		if _, err := os.Stat(v); err == nil {
 			return v, nil
 		}
 	}
-	for _, p := range preferredPaths {
+	home, _ := os.UserHomeDir()
+	for _, p := range preferredPaths(home) {
 		if _, err := os.Stat(p); err == nil {
 			return p, nil
 		}
