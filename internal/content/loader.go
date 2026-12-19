@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/adrg/frontmatter"
 )
@@ -79,7 +80,7 @@ func loadOne(path, slug string) (*Post, []byte, error) {
 		Cover:       fm.Cover,
 		Alt:         fm.Alt,
 		Caption:     fm.Caption,
-		Tags:        fm.Tags,
+		Tags:        nonEmpty(fm.Tags),
 		Pixelfed:    fm.Pixelfed,
 	}, body, nil
 }
@@ -95,6 +96,19 @@ func Body(path string) ([]byte, error) {
 
 	var fm rawFrontmatter
 	return frontmatter.Parse(f, &fm)
+}
+
+// nonEmpty returns tags without the empty and whitespace-only ones, which a
+// blank "- " item in front matter produces and which would otherwise become
+// a tag page at /tag//.
+func nonEmpty(tags []string) []string {
+	kept := tags[:0]
+	for _, t := range tags {
+		if strings.TrimSpace(t) != "" {
+			kept = append(kept, t)
+		}
+	}
+	return kept
 }
 
 func isHidden(name string) bool { return len(name) > 0 && name[0] == '.' }
