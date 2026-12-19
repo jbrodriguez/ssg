@@ -88,5 +88,6 @@ type PageData struct {
 	Tags       []content.TagCount
 
 	// About / unbalanced pages (pre-rendered markdown bodies)
+	Title    string      // the page's own title, without the site's
 	BodyHTML interface{} // template.HTML
 }

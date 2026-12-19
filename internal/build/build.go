@@ -421,6 +421,7 @@ func renderSingle(r *render.Renderer, cfg *config.Config, site *render.Site, sec
 		Site:     site,
 		Section:  section,
 		SEO:      seoForSingle(site, title+" :: "+site.Title, "/"+section+"/", page.Description),
+		Title:    title,
 		BodyHTML: html,
 	}
 	if err := r.ExecuteToFile("markdown_page", outPath, data); err != nil {
