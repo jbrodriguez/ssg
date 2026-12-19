@@ -8,17 +8,19 @@ import (
 
 // SinglePage is a non-post markdown page (about, unbalanced, etc.).
 type SinglePage struct {
-	Title  string
-	Author string
-	Date   flexibleDate
-	Body   []byte // raw markdown body, ready for goldmark
+	Title       string
+	Description string
+	Author      string
+	Date        flexibleDate
+	Body        []byte // raw markdown body, ready for goldmark
 }
 
 // rawSingle is the frontmatter shape for non-post pages.
 type rawSingle struct {
-	Title  string       `yaml:"title"`
-	Author string       `yaml:"author"`
-	Date   flexibleDate `yaml:"date"`
+	Title       string       `yaml:"title"`
+	Description string       `yaml:"description"`
+	Author      string       `yaml:"author"`
+	Date        flexibleDate `yaml:"date"`
 }
 
 // LoadSingle parses a single markdown file (frontmatter + body).
@@ -36,9 +38,10 @@ func LoadSingle(path string) (*SinglePage, error) {
 		return nil, err
 	}
 	return &SinglePage{
-		Title:  fm.Title,
-		Author: fm.Author,
-		Date:   fm.Date,
-		Body:   body,
+		Title:       fm.Title,
+		Description: fm.Description,
+		Author:      fm.Author,
+		Date:        fm.Date,
+		Body:        body,
 	}, nil
 }

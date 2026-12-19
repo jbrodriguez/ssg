@@ -331,7 +331,7 @@ func renderTagPages(r *render.Renderer, cfg *config.Config, site *render.Site, b
 		data := render.PageData{
 			Site:       site,
 			Section:    "posts",
-			SEO:        seoForTag(site, tag),
+			SEO:        seoForTag(site, tag, tagIndexed(cfg, posts)),
 			Posts:      posts,
 			CurrentTag: tag,
 			Tags:       others,
@@ -415,7 +415,7 @@ func renderSingle(r *render.Renderer, cfg *config.Config, site *render.Site, sec
 	data := render.PageData{
 		Site:     site,
 		Section:  section,
-		SEO:      seoForSingle(site, title+" :: "+site.Title),
+		SEO:      seoForSingle(site, title+" :: "+site.Title, "/"+section+"/", page.Description),
 		BodyHTML: html,
 	}
 	if err := r.ExecuteToFile("markdown_page", outPath, data); err != nil {
@@ -517,8 +517,18 @@ func writeSitemap(cfg *config.Config, site *render.Site, posts []*content.Post, 
 	for _, p := range posts {
 		urls = append(urls, feed.SitemapURL{Loc: p.AbsURL(site.URL), LastMod: p.Date})
 	}
+	tags := make([]string, 0, len(byTag))
 	for tag := range byTag {
-		urls = append(urls, feed.SitemapURL{Loc: tagURL(site.URL, tag)})
+		tags = append(tags, tag)
+	}
+	sort.Strings(tags)
+	for _, tag := range tags {
+		tagged := byTag[tag]
+		if !tagIndexed(cfg, tagged) {
+			continue
+		}
+		// PostsByTag keeps posts newest first, so the first is the tag's latest.
+		urls = append(urls, feed.SitemapURL{Loc: tagURL(site.URL, tag), LastMod: tagged[0].Date})
 	}
 
 	out0 := filepath.Join(cfg.DistDir, "sitemap-0.xml")
@@ -550,7 +560,7 @@ func render404(r *render.Renderer, cfg *config.Config, site *render.Site) error 
 	data := render.PageData{
 		Site:    site,
 		Section: "",
-		SEO:     seoForSingle(site, "404 :: "+site.Title),
+		SEO:     seoFor404(site),
 	}
 	out := filepath.Join(cfg.DistDir, "404.html")
 	if err := r.ExecuteToFile("notfound", out, data); err != nil {
@@ -573,6 +583,7 @@ func siteFromConfig(cfg *config.Config) *render.Site {
 		Description: cfg.SiteDescription,
 		Twitter:     cfg.TwitterHandle,
 		Socials:     socials,
+		AuthorURL:   cfg.AuthorURL,
 	}
 }
 
@@ -637,12 +648,23 @@ func seoForPostsPage(site *render.Site, pageNum, total int) render.SEO {
 	return s
 }
 
-func seoForTag(site *render.Site, tag string) render.SEO {
+// seoForTag describes one tag page. A tag that is not indexed keeps its
+// page, but asks search engines not to index it while following its links.
+func seoForTag(site *render.Site, tag string, indexed bool) render.SEO {
 	s := defaultSEO(site)
-	s.Title = fmt.Sprintf("Tags :: %s", site.Title)
+	s.Title = fmt.Sprintf("Posts tagged #%s :: %s", tag, site.Title)
 	s.Description = fmt.Sprintf("%s's posts under the tag %q.", site.Title, tag)
 	s.Canonical = tagURL(site.URL, tag)
+	if !indexed {
+		s.Robots = "noindex,follow"
+	}
 	return s
+}
+
+// tagIndexed reports whether a tag with these posts has enough of them to be
+// indexed and listed in the sitemap.
+func tagIndexed(cfg *config.Config, posts []*content.Post) bool {
+	return len(posts) >= cfg.TagIndexMinPosts
 }
 
 // tagURL builds the absolute URL for a tag page, percent-encoding the tag so
@@ -660,9 +682,26 @@ func seoForTagsIndex(site *render.Site) render.SEO {
 	return s
 }
 
-func seoForSingle(site *render.Site, title string) render.SEO {
+// seoForSingle describes a standalone page such as /about/. path is the
+// page's site-relative URL. description replaces the site's description
+// when the page's front matter has one.
+func seoForSingle(site *render.Site, title, path, description string) render.SEO {
 	s := defaultSEO(site)
 	s.Title = title
+	s.Canonical = site.URL + path
+	if description != "" {
+		s.Description = description
+	}
+	return s
+}
+
+// seoFor404 describes the not-found page. It is served for any missing URL,
+// so it has no canonical URL of its own and is never indexed.
+func seoFor404(site *render.Site) render.SEO {
+	s := defaultSEO(site)
+	s.Title = "404 :: " + site.Title
+	s.Canonical = ""
+	s.Robots = "noindex"
 	return s
 }
 

@@ -1,6 +1,8 @@
 package render
 
 import (
+	"html/template"
+
 	"github.com/jbrodriguez/ssg/internal/content"
 	"github.com/jbrodriguez/ssg/internal/images"
 )
@@ -14,6 +16,7 @@ type Site struct {
 	Description string
 	Twitter     string
 	Socials     []Social
+	AuthorURL   string // the author's page, for the Person in JSON-LD
 }
 
 // Social is one entry in the site's social-links list.
@@ -38,6 +41,19 @@ type SEO struct {
 	RSSTitle        string
 	TwitterHandle   string
 	TwitterCardType string
+
+	// Robots is the content of the robots meta tag, empty when the page
+	// may be indexed normally.
+	Robots string
+	// Published and Modified are RFC 3339 times for article:published_time
+	// and article:modified_time. They are set on posts only, and Modified
+	// only when the post's front matter has an updated date.
+	Published string
+	Modified  string
+	// JSONLD is the page's schema.org description, ready to be written
+	// inside <script type="application/ld+json">. Empty when the page
+	// has none.
+	JSONLD template.JS
 }
 
 // Card wraps a Post with display hints, used by the blog_card partial.

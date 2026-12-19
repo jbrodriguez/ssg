@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -24,6 +25,9 @@ type Config struct {
 	SiteAuthor      string `toml:"site_author"`
 	SiteDescription string `toml:"site_description"`
 	TwitterHandle   string `toml:"twitter_handle"`
+	// AuthorURL is the author's page, used for the Person in JSON-LD.
+	// Defaults to the home page.
+	AuthorURL string `toml:"author_url"`
 
 	SiteRoot   string `toml:"-"` // populated from CWD at load time
 	ContentDir string `toml:"content_dir"`
@@ -34,6 +38,13 @@ type Config struct {
 	PostsPerPage int   `toml:"posts_per_page"`
 	ImageWidths  []int `toml:"image_widths"`
 	FilterDrafts bool  `toml:"filter_drafts"`
+
+	// TagIndexMinPosts is the fewest posts a tag needs for its page to be
+	// indexed and listed in the sitemap. Pages of smaller tags are still
+	// built, with robots "noindex,follow". 0 indexes every tag.
+	TagIndexMinPosts int `toml:"tag_index_min_posts"`
+	// RSSItems caps the feed at the newest posts. 0 keeps every post.
+	RSSItems int `toml:"rss_items"`
 
 	ChromaLight string `toml:"chroma_light"`
 	ChromaDark  string `toml:"chroma_dark"`
@@ -81,6 +92,9 @@ func Load() (*Config, error) {
 	if len(c.ImageWidths) == 0 {
 		c.ImageWidths = []int{400, 800, 1200, 1600}
 	}
+	if c.AuthorURL == "" {
+		c.AuthorURL = strings.TrimRight(c.SiteURL, "/") + "/"
+	}
 	if c.ChromaLight == "" {
 		c.ChromaLight = "tokyonight-day"
 	}
@@ -120,6 +134,9 @@ dist_dir         = "dist"
 posts_per_page   = 10
 image_widths     = [400, 800, 1200, 1600]
 filter_drafts    = true
+# tag_index_min_posts = 0  # tags with fewer posts get noindex and leave the sitemap
+# rss_items           = 0  # newest posts in the feed, 0 = all
+# author_url          = "https://example.com/about/"
 
 # Syntax highlighting (any chroma style name)
 chroma_light     = "tokyonight-day"
