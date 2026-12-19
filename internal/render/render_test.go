@@ -85,10 +85,17 @@ func TestPictureOfStaticImage(t *testing.T) {
 	}
 	f.Close()
 
-	r := newTestRenderer(t, `{{define "t"}}{{picture "/static/project.png" "Project" "c" "400px"}}{{end}}`)
+	r := newTestRenderer(t, `{{define "t"}}{{picture "/static/project.png" "Project" "c" "400px" ""}}|{{picture "/static/project.png" "Project" "c" "400px" "high"}}{{end}}`)
 	dist := t.TempDir()
 	r.SetAssets(images.New(filepath.Join(dist, "_images"), []int{400, 800}), static, dist)
-	got := execute(t, r, PageData{})
+	plain, first, _ := strings.Cut(execute(t, r, PageData{}), "|")
+	if strings.Contains(plain, "fetchpriority") {
+		t.Errorf("no priority: want no fetchpriority: %s", plain)
+	}
+	if !strings.Contains(first, `fetchpriority="high"`) {
+		t.Errorf("priority high: want fetchpriority=high: %s", first)
+	}
+	got := plain
 
 	for _, want := range []string{
 		`<source type="image/webp" srcset="/_images/project-`,
@@ -103,7 +110,7 @@ func TestPictureOfStaticImage(t *testing.T) {
 		}
 	}
 
-	bad := newTestRenderer(t, `{{define "t"}}{{picture "/static/missing.png" "" "" ""}}{{end}}`)
+	bad := newTestRenderer(t, `{{define "t"}}{{picture "/static/missing.png" "" "" "" ""}}{{end}}`)
 	bad.SetAssets(images.New(filepath.Join(dist, "_images"), []int{400}), static, dist)
 	if err := bad.Execute(&strings.Builder{}, "t", PageData{}); err == nil {
 		t.Error("a missing image must fail the build")

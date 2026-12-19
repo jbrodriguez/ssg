@@ -200,8 +200,10 @@ func renderPicture(v *images.Variants, alt, class, sizes, loading, priority stri
 // picture emits a theme image from theme/assets/static as a responsive
 // <picture>, resized and encoded to WebP by the image pipeline like a post
 // cover. path is the image's public URL, such as /static/project.png.
-// args: path, alt, class, sizes.
-func (r *Renderer) picture(path, alt, class, sizes string) (template.HTML, error) {
+// priority is "high" for the image the page should fetch first, usually its
+// largest one above the fold, and empty otherwise.
+// args: path, alt, class, sizes, priority.
+func (r *Renderer) picture(path, alt, class, sizes, priority string) (template.HTML, error) {
 	name, ok := strings.CutPrefix(path, "/static/")
 	if !ok {
 		return "", fmt.Errorf("picture %s: not under /static/", path)
@@ -210,7 +212,7 @@ func (r *Renderer) picture(path, alt, class, sizes string) (template.HTML, error
 	if err != nil {
 		return "", fmt.Errorf("picture %s: %w", path, err)
 	}
-	return renderPicture(v, alt, class, sizes, "", ""), nil
+	return renderPicture(v, alt, class, sizes, "", priority), nil
 }
 
 // asset returns the URL of a file in the built site with ?v= and a hash of
