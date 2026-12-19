@@ -219,3 +219,33 @@ func TestSeoForHomeJSONLD(t *testing.T) {
 		t.Errorf("home Published = %q, want empty", s.Published)
 	}
 }
+
+func TestWriteRSSLimit(t *testing.T) {
+	posts := []*content.Post{
+		{Slug: "c", Title: "C", Date: day("2026-03-01")},
+		{Slug: "b", Title: "B", Date: day("2026-02-01")},
+		{Slug: "a", Title: "A", Date: day("2026-01-01")},
+	}
+	count := func(cfg *config.Config) (int, string) {
+		t.Helper()
+		cfg.DistDir = t.TempDir()
+		if err := writeRSS(cfg, testSite, posts, nil); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(filepath.Join(cfg.DistDir, "posts", "rss.xml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Count(string(b), "<item>"), string(b)
+	}
+	if n, _ := count(&config.Config{}); n != 3 {
+		t.Errorf("rss_items 0: %d items, want all 3", n)
+	}
+	n, feed := count(&config.Config{RSSItems: 2})
+	if n != 2 {
+		t.Errorf("rss_items 2: %d items, want 2", n)
+	}
+	if !strings.Contains(feed, "/posts/c/") || strings.Contains(feed, "/posts/a/") {
+		t.Errorf("rss_items 2 must keep the newest posts:\n%s", feed)
+	}
+}

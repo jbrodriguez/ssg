@@ -516,6 +516,9 @@ func writeRSS(cfg *config.Config, site *render.Site, posts []*content.Post, cove
 		Language:    "en-us",
 		LastBuild:   time.Now(),
 	}
+	if cfg.RSSItems > 0 && len(posts) > cfg.RSSItems {
+		posts = posts[:cfg.RSSItems]
+	}
 	for _, p := range posts {
 		var imgTag string
 		if v := covers[p.Slug]; v != nil && len(v.Sizes) > 0 {
