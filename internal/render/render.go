@@ -23,6 +23,12 @@ type Renderer struct {
 	fallbackCover *images.Variants
 	chromaLight   string
 	chromaDark    string
+
+	// Set by SetAssets, for the picture and asset template functions.
+	pipeline    *images.Pipeline
+	staticDir   string
+	distDir     string
+	assetHashes map[string]string
 }
 
 // New parses every *.html under templatesDir (recursively) into one template
@@ -35,6 +41,7 @@ func New(templatesDir, siteURL, chromaLight, chromaDark string) (*Renderer, erro
 		covers:      map[string]*images.Variants{},
 		chromaLight: chromaLight,
 		chromaDark:  chromaDark,
+		assetHashes: map[string]string{},
 	}
 	t := template.New("").Funcs(r.funcMap())
 	if err := parseTree(t, templatesDir); err != nil {
@@ -42,6 +49,14 @@ func New(templatesDir, siteURL, chromaLight, chromaDark string) (*Renderer, erro
 	}
 	r.tmpl = t
 	return r, nil
+}
+
+// SetAssets wires what the picture and asset template functions read:
+// the image pipeline, the theme's static folder and the built site's folder.
+func (r *Renderer) SetAssets(pipeline *images.Pipeline, staticDir, distDir string) {
+	r.pipeline = pipeline
+	r.staticDir = staticDir
+	r.distDir = distDir
 }
 
 // RenderMarkdown exposes the goldmark conversion so the build orchestrator

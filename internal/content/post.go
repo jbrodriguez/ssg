@@ -24,6 +24,7 @@ type Post struct {
 	Updated     time.Time
 	Status      string
 	Cover       string // relative path to cover image (resolved during render)
+	Alt         string // text alternative for the cover image
 	Caption     string
 	Tags        []string
 	Pixelfed    string
@@ -61,6 +62,7 @@ type rawFrontmatter struct {
 	Updated     flexibleDate `yaml:"updated"`
 	Status      string       `yaml:"status"`
 	Cover       string       `yaml:"cover"`
+	Alt         string       `yaml:"alt"`
 	Caption     string       `yaml:"caption"`
 	Tags        []string     `yaml:"tags"`
 	Pixelfed    string       `yaml:"pixelfed"`

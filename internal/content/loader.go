@@ -77,6 +77,7 @@ func loadOne(path, slug string) (*Post, []byte, error) {
 		Updated:     fm.Updated.Time,
 		Status:      fm.Status,
 		Cover:       fm.Cover,
+		Alt:         fm.Alt,
 		Caption:     fm.Caption,
 		Tags:        fm.Tags,
 		Pixelfed:    fm.Pixelfed,

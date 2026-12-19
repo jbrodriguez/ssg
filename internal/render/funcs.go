@@ -1,10 +1,14 @@
 package render
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html"
 	"html/template"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -28,6 +32,8 @@ func (r *Renderer) funcMap() template.FuncMap {
 		"thumbLazy": r.thumbLazy,
 		"card":      card,
 		"cardLazy":  cardLazy,
+		"picture":   r.picture,
+		"asset":     r.asset,
 		"dict":     dict,
 		"now":      time.Now,
 		"year":     func(t time.Time) int { return t.Year() },
@@ -126,14 +132,15 @@ func (r *Renderer) SetCovers(covers map[string]*images.Variants, fallback *image
 
 // cover emits a <picture>+<img> for a post's full-size cover.  Used by post.html.
 // Loading attribute is omitted (defaults to eager) since hero covers are
-// always above the fold.
+// always above the fold, and fetchpriority="high" lets the browser fetch
+// it before other images.
 // args: post, alt, class, sizes.
 func (r *Renderer) cover(p *content.Post, alt, class, sizes string) template.HTML {
 	v := r.lookupVariants(p)
 	if v == nil {
-		return template.HTML(fmt.Sprintf(`<img src="/static/default-post-header-img.jpg" alt=%q class=%q>`, html.EscapeString(alt), html.EscapeString(class)))
+		return template.HTML(fmt.Sprintf(`<img src="/static/default-post-header-img.jpg" alt=%q class=%q decoding="async" fetchpriority="high">`, html.EscapeString(alt), html.EscapeString(class)))
 	}
-	return renderPicture(v, alt, class, sizes, "")
+	return renderPicture(v, alt, class, sizes, "", "high")
 }
 
 // thumb emits a card thumbnail with default (eager) loading.  Use for cards
@@ -156,9 +163,9 @@ func (r *Renderer) thumbWith(p *content.Post, class, loading string) template.HT
 		if loading != "" {
 			loadAttr = fmt.Sprintf(` loading=%q`, loading)
 		}
-		return template.HTML(fmt.Sprintf(`<img src="/static/default-post-header-img.jpg" alt=%q class=%q width="400" height="224"%s>`, html.EscapeString(p.Title), html.EscapeString(class), loadAttr))
+		return template.HTML(fmt.Sprintf(`<img src="/static/default-post-header-img.jpg" alt=%q class=%q width="400" height="224"%s decoding="async">`, html.EscapeString(p.Title), html.EscapeString(class), loadAttr))
 	}
-	return renderPicture(v, p.Title, class, "400px", loading)
+	return renderPicture(v, p.Title, class, "400px", loading, "")
 }
 
 func (r *Renderer) lookupVariants(p *content.Post) *images.Variants {
@@ -168,17 +175,60 @@ func (r *Renderer) lookupVariants(p *content.Post) *images.Variants {
 	return r.fallbackCover
 }
 
-func renderPicture(v *images.Variants, alt, class, sizes, loading string) template.HTML {
+// renderPicture emits a <picture> with WebP and original-format srcsets.
+// Its image is always decoded off the main thread. loading ("lazy") and
+// priority ("high") are left out when empty.
+func renderPicture(v *images.Variants, alt, class, sizes, loading, priority string) template.HTML {
 	largest := v.Largest()
 	h := v.AspectHeight(largest.Width)
-	loadAttr := ""
+	extra := ""
 	if loading != "" {
-		loadAttr = fmt.Sprintf(` loading=%q`, loading)
+		extra += fmt.Sprintf(` loading=%q`, loading)
+	}
+	extra += ` decoding="async"`
+	if priority != "" {
+		extra += fmt.Sprintf(` fetchpriority=%q`, priority)
 	}
 	return template.HTML(fmt.Sprintf(
 		`<picture><source type="image/webp" srcset="%s" sizes="%s"><img src="%s" srcset="%s" sizes="%s" width="%d" height="%d" alt="%s" class="%s"%s></picture>`,
 		v.SrcsetWebP(), sizes,
 		largest.URL, v.SrcsetJPG(), sizes,
 		largest.Width, h,
-		html.EscapeString(alt), html.EscapeString(class), loadAttr))
+		html.EscapeString(alt), html.EscapeString(class), extra))
+}
+
+// picture emits a theme image from theme/assets/static as a responsive
+// <picture>, resized and encoded to WebP by the image pipeline like a post
+// cover. path is the image's public URL, such as /static/project.png.
+// args: path, alt, class, sizes.
+func (r *Renderer) picture(path, alt, class, sizes string) (template.HTML, error) {
+	if r.pipeline == nil {
+		return "", fmt.Errorf("picture %s: no image pipeline", path)
+	}
+	name, ok := strings.CutPrefix(path, "/static/")
+	if !ok {
+		return "", fmt.Errorf("picture %s: not under /static/", path)
+	}
+	v, err := r.pipeline.Process(filepath.Join(r.staticDir, filepath.FromSlash(name)))
+	if err != nil {
+		return "", fmt.Errorf("picture %s: %w", path, err)
+	}
+	return renderPicture(v, alt, class, sizes, "", ""), nil
+}
+
+// asset returns the URL of a file in the built site with ?v= and a hash of
+// its content, so the file can be cached for good and still change on the
+// next build. path is the file's public URL, such as /styles.css.
+func (r *Renderer) asset(path string) (string, error) {
+	if hash, ok := r.assetHashes[path]; ok {
+		return path + "?v=" + hash, nil
+	}
+	b, err := os.ReadFile(filepath.Join(r.distDir, filepath.FromSlash(strings.TrimPrefix(path, "/"))))
+	if err != nil {
+		return "", fmt.Errorf("asset %s: %w", path, err)
+	}
+	sum := sha256.Sum256(b)
+	hash := hex.EncodeToString(sum[:])[:10]
+	r.assetHashes[path] = hash
+	return path + "?v=" + hash, nil
 }

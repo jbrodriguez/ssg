@@ -139,7 +139,37 @@ func buildOnce(cfg *config.Config) error {
 		log.Printf("ssg: default cover: %v", err)
 	}
 	r.SetCovers(covers, fallback)
+	r.SetAssets(pipeline, cfg.StaticDir(), cfg.DistDir)
 	log.Printf("ssg: processed %d covers (+ default)", len(covers))
+
+	// CSS. The stylesheet, static files and fonts are written before the
+	// pages, so the asset template function can hash them.
+	cssOut := filepath.Join(cfg.DistDir, "styles.css")
+	if err := tailwind.Build(cfg.CSSEntry(), cssOut); err != nil {
+		return fmt.Errorf("tailwind: %w", err)
+	}
+	cssFile, err := os.OpenFile(cssOut, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return fmt.Errorf("open css for chroma append: %w", err)
+	}
+	if _, err := cssFile.WriteString("\n/* syntax highlighting */\n"); err != nil {
+		cssFile.Close()
+		return err
+	}
+	if err := r.WriteChromaCSS(cssFile); err != nil {
+		cssFile.Close()
+		return fmt.Errorf("chroma css: %w", err)
+	}
+	cssFile.Close()
+	log.Printf("ssg: built %s", cssOut)
+
+	// Static assets and fonts
+	if err := copyDir(cfg.StaticDir(), filepath.Join(cfg.DistDir, "static")); err != nil {
+		return fmt.Errorf("copy static: %w", err)
+	}
+	if err := copyDir(cfg.FontsDir(), filepath.Join(cfg.DistDir, "fonts")); err != nil {
+		return fmt.Errorf("copy fonts: %w", err)
+	}
 
 	site := siteFromConfig(cfg)
 	tags := content.TagsFromPosts(posts)
@@ -180,33 +210,6 @@ func buildOnce(cfg *config.Config) error {
 		return err
 	}
 
-	// CSS
-	cssOut := filepath.Join(cfg.DistDir, "styles.css")
-	if err := tailwind.Build(cfg.CSSEntry(), cssOut); err != nil {
-		return fmt.Errorf("tailwind: %w", err)
-	}
-	cssFile, err := os.OpenFile(cssOut, os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return fmt.Errorf("open css for chroma append: %w", err)
-	}
-	if _, err := cssFile.WriteString("\n/* syntax highlighting */\n"); err != nil {
-		cssFile.Close()
-		return err
-	}
-	if err := r.WriteChromaCSS(cssFile); err != nil {
-		cssFile.Close()
-		return fmt.Errorf("chroma css: %w", err)
-	}
-	cssFile.Close()
-	log.Printf("ssg: built %s", cssOut)
-
-	// Static assets and fonts
-	if err := copyDir(cfg.StaticDir(), filepath.Join(cfg.DistDir, "static")); err != nil {
-		return fmt.Errorf("copy static: %w", err)
-	}
-	if err := copyDir(cfg.FontsDir(), filepath.Join(cfg.DistDir, "fonts")); err != nil {
-		return fmt.Errorf("copy fonts: %w", err)
-	}
 	if err := copyDir(cfg.PublicDir, cfg.DistDir); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("copy public: %w", err)
 	}
