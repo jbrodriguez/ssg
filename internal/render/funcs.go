@@ -176,25 +176,25 @@ func (r *Renderer) lookupVariants(p *content.Post) *images.Variants {
 }
 
 // renderPicture emits a <picture> with WebP and original-format srcsets.
-// Its image is always decoded off the main thread. loading ("lazy") and
-// priority ("high") are left out when empty.
+// The image always has decoding="async", so decoding it does not hold up
+// the page. loading ("lazy") and priority ("high") are left out when empty.
 func renderPicture(v *images.Variants, alt, class, sizes, loading, priority string) template.HTML {
 	largest := v.Largest()
 	h := v.AspectHeight(largest.Width)
-	extra := ""
+	attrs := ""
 	if loading != "" {
-		extra += fmt.Sprintf(` loading=%q`, loading)
+		attrs += fmt.Sprintf(` loading=%q`, loading)
 	}
-	extra += ` decoding="async"`
+	attrs += ` decoding="async"`
 	if priority != "" {
-		extra += fmt.Sprintf(` fetchpriority=%q`, priority)
+		attrs += fmt.Sprintf(` fetchpriority=%q`, priority)
 	}
 	return template.HTML(fmt.Sprintf(
 		`<picture><source type="image/webp" srcset="%s" sizes="%s"><img src="%s" srcset="%s" sizes="%s" width="%d" height="%d" alt="%s" class="%s"%s></picture>`,
 		v.SrcsetWebP(), sizes,
 		largest.URL, v.SrcsetJPG(), sizes,
 		largest.Width, h,
-		html.EscapeString(alt), html.EscapeString(class), extra))
+		html.EscapeString(alt), html.EscapeString(class), attrs))
 }
 
 // picture emits a theme image from theme/assets/static as a responsive

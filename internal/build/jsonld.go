@@ -9,9 +9,8 @@ import (
 	"github.com/jbrodriguez/ssg/internal/render"
 )
 
-// The types below are the parts of the schema.org vocabulary the site uses.
-// They are written as JSON-LD inside <script type="application/ld+json">.
-
+// schemaContext is the vocabulary of the JSON-LD types below, which cover
+// the parts of schema.org the site uses.
 const schemaContext = "https://schema.org"
 
 type ldPerson struct {
