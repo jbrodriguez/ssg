@@ -1,9 +1,12 @@
 package build
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -142,5 +145,77 @@ func TestWriteSitemap(t *testing.T) {
 	}
 	if _, ok := some["https://example.com/tag/go/"]; !ok {
 		t.Error("min 2: the two-post tag must stay in the sitemap")
+	}
+}
+
+func TestSeoForPostDatesAndJSONLD(t *testing.T) {
+	p := &content.Post{
+		Slug:        "hello",
+		Title:       "Hello </script>",
+		Description: "First post",
+		Date:        time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC),
+	}
+	s := seoForPost(testSite, p, nil)
+	if s.Published != "2026-03-01T10:00:00Z" {
+		t.Errorf("Published = %q", s.Published)
+	}
+	if s.Modified != "" {
+		t.Errorf("Modified = %q, want empty without an updated date", s.Modified)
+	}
+	if strings.Contains(string(s.JSONLD), "</script>") {
+		t.Errorf("JSON-LD can close its script element: %s", s.JSONLD)
+	}
+
+	var got map[string]any
+	if err := json.Unmarshal([]byte(s.JSONLD), &got); err != nil {
+		t.Fatalf("JSON-LD does not parse: %v\n%s", err, s.JSONLD)
+	}
+	want := map[string]any{
+		"@context":         "https://schema.org",
+		"@type":            "BlogPosting",
+		"headline":         "Hello </script>",
+		"description":      "First post",
+		"image":            "https://example.com/static/jb.png",
+		"datePublished":    "2026-03-01T10:00:00Z",
+		"url":              "https://example.com/posts/hello/",
+		"mainEntityOfPage": "https://example.com/posts/hello/",
+		"author": map[string]any{
+			"@type":  "Person",
+			"name":   "Ana Example",
+			"url":    "https://example.com/about/",
+			"sameAs": []any{"https://github.com/ana"},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("BlogPosting =\n%v\nwant\n%v", got, want)
+	}
+
+	p.Updated = time.Date(2026, 4, 2, 0, 0, 0, 0, time.UTC)
+	s = seoForPost(testSite, p, nil)
+	if s.Modified != "2026-04-02T00:00:00Z" || !strings.Contains(string(s.JSONLD), `"dateModified":"2026-04-02T00:00:00Z"`) {
+		t.Errorf("updated post: Modified = %q, JSON-LD %s", s.Modified, s.JSONLD)
+	}
+}
+
+func TestSeoForHomeJSONLD(t *testing.T) {
+	s := seoForHome(testSite)
+	var got struct {
+		Context string           `json:"@context"`
+		Graph   []map[string]any `json:"@graph"`
+	}
+	if err := json.Unmarshal([]byte(s.JSONLD), &got); err != nil {
+		t.Fatalf("JSON-LD does not parse: %v\n%s", err, s.JSONLD)
+	}
+	if got.Context != "https://schema.org" || len(got.Graph) != 2 {
+		t.Fatalf("home JSON-LD = %s", s.JSONLD)
+	}
+	if got.Graph[0]["@type"] != "WebSite" || got.Graph[0]["url"] != "https://example.com/" {
+		t.Errorf("WebSite = %v", got.Graph[0])
+	}
+	if got.Graph[1]["@type"] != "Person" || got.Graph[1]["name"] != "Ana Example" {
+		t.Errorf("Person = %v", got.Graph[1])
+	}
+	if s.Published != "" {
+		t.Errorf("home Published = %q, want empty", s.Published)
 	}
 }

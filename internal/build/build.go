@@ -611,6 +611,7 @@ func defaultSEO(site *render.Site) render.SEO {
 func seoForHome(site *render.Site) render.SEO {
 	s := defaultSEO(site)
 	s.Description = "The website of " + site.Author + ": " + site.Description
+	s.JSONLD = homeJSONLD(site, s.Description)
 	return s
 }
 
@@ -633,6 +634,9 @@ func seoForPost(site *render.Site, p *content.Post, cover *images.Variants) rend
 		s.ImageHeight = cover.AspectHeight(largest.Width)
 		s.ImageAlt = p.Title
 	}
+	s.Published = rfc3339(p.Date)
+	s.Modified = rfc3339(p.Updated)
+	s.JSONLD = postJSONLD(site, p, s)
 	return s
 }
 
