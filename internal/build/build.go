@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/disintegration/imaging"
+
 	"github.com/jbrodriguez/ssg/internal/config"
 	"github.com/jbrodriguez/ssg/internal/content"
 	"github.com/jbrodriguez/ssg/internal/feed"
@@ -428,44 +430,81 @@ func renderSingle(r *render.Renderer, cfg *config.Config, site *render.Site, sec
 	return nil
 }
 
-// imgSrcRe extracts the src attribute from <img> tags in rendered HTML.
-var imgSrcRe = regexp.MustCompile(`<img[^>]*\bsrc="([^"]+)"`)
+var (
+	// imgTagRe matches a whole <img> tag in rendered HTML.
+	imgTagRe = regexp.MustCompile(`<img\b[^>]*>`)
+	// srcAttrRe captures the src attribute of an <img> tag.
+	srcAttrRe = regexp.MustCompile(`\ssrc="([^"]+)"`)
+	// sizeAttrRe finds a width or height attribute in an <img> tag.
+	sizeAttrRe = regexp.MustCompile(`\s(?:width|height)=`)
+)
 
 // localizeInlineImages copies the relative-path images referenced by <img>
 // tags in a rendered body from srcDir into dstDir, and rewrites their src to
 // an absolute URL (basePath + name). Relative srcs like ./foo.png only
 // resolve when the page is served with a trailing slash, which neither the
-// dev server nor Cloudflare Pages guarantees; absolute paths are
-// slash-agnostic. It returns the rewritten body. Only co-located references
-// are touched — absolute, remote, and data: sources are left alone, and only
-// referenced files are copied (so unreferenced multi-MB cover sources don't
-// bloat dist). basePath must end with "/".
+// dev server nor Cloudflare guarantees; absolute paths are slash-agnostic.
+// A copied image whose tag has neither width nor height gets both, read
+// from the file, plus loading="lazy" and decoding="async", so the page does
+// not shift as images arrive.
+//
+// It returns the rewritten body. Only co-located references are touched:
+// absolute, remote, and data: sources are left alone, and only referenced
+// files are copied (so unreferenced multi-MB cover sources don't bloat
+// dist). basePath must end with "/".
 func localizeInlineImages(body, srcDir, dstDir, basePath string) (string, error) {
-	seen := make(map[string]struct{})
-	for _, m := range imgSrcRe.FindAllStringSubmatch(body, -1) {
+	copied := make(map[string]bool)
+	var copyErr error
+	out := imgTagRe.ReplaceAllStringFunc(body, func(tag string) string {
+		m := srcAttrRe.FindStringSubmatch(tag)
+		if m == nil || copyErr != nil {
+			return tag
+		}
 		src := m[1]
 		if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") ||
 			strings.HasPrefix(src, "//") || strings.HasPrefix(src, "/") ||
 			strings.HasPrefix(src, "data:") {
-			continue
+			return tag
 		}
-		if _, ok := seen[src]; ok {
-			continue
-		}
-		seen[src] = struct{}{}
 		rel := filepath.FromSlash(strings.TrimPrefix(src, "./"))
 		from := filepath.Join(srcDir, rel)
-		if _, err := os.Stat(from); err != nil {
-			log.Printf("ssg: referenced image not found: %s", from)
-			continue
+		if !copied[src] {
+			if _, err := os.Stat(from); err != nil {
+				log.Printf("ssg: referenced image not found: %s", from)
+				return tag
+			}
+			if err := copyFile(from, filepath.Join(dstDir, rel)); err != nil {
+				copyErr = err
+				return tag
+			}
+			copied[src] = true
 		}
-		if err := copyFile(from, filepath.Join(dstDir, rel)); err != nil {
-			return body, err
+		tag = strings.Replace(tag, m[0], ` src="`+basePath+filepath.ToSlash(rel)+`"`, 1)
+		if sizeAttrRe.MatchString(tag) {
+			return tag
 		}
-		abs := basePath + filepath.ToSlash(rel)
-		body = strings.ReplaceAll(body, `src="`+src+`"`, `src="`+abs+`"`)
+		w, h, err := imageSize(from)
+		if err != nil {
+			// SVG and other formats Go cannot decode keep their tag as is.
+			return tag
+		}
+		return strings.Replace(tag, "<img", fmt.Sprintf(`<img width="%d" height="%d" loading="lazy" decoding="async"`, w, h), 1)
+	})
+	if copyErr != nil {
+		return body, copyErr
 	}
-	return body, nil
+	return out, nil
+}
+
+// imageSize returns the width and height an image is displayed at, after
+// its EXIF orientation is applied.
+func imageSize(path string) (int, int, error) {
+	img, err := imaging.Open(path, imaging.AutoOrientation(true))
+	if err != nil {
+		return 0, 0, err
+	}
+	b := img.Bounds()
+	return b.Dx(), b.Dy(), nil
 }
 
 func writeRSS(cfg *config.Config, site *render.Site, posts []*content.Post, covers map[string]*images.Variants) error {
