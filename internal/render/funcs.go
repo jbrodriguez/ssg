@@ -202,9 +202,6 @@ func renderPicture(v *images.Variants, alt, class, sizes, loading, priority stri
 // cover. path is the image's public URL, such as /static/project.png.
 // args: path, alt, class, sizes.
 func (r *Renderer) picture(path, alt, class, sizes string) (template.HTML, error) {
-	if r.pipeline == nil {
-		return "", fmt.Errorf("picture %s: no image pipeline", path)
-	}
 	name, ok := strings.CutPrefix(path, "/static/")
 	if !ok {
 		return "", fmt.Errorf("picture %s: not under /static/", path)

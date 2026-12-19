@@ -458,7 +458,7 @@ func localizeInlineImages(body, srcDir, dstDir, basePath string) (string, error)
 	var copyErr error
 	out := imgTagRe.ReplaceAllStringFunc(body, func(tag string) string {
 		m := srcAttrRe.FindStringSubmatch(tag)
-		if m == nil || copyErr != nil {
+		if m == nil {
 			return tag
 		}
 		src := m[1]
