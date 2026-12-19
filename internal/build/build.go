@@ -512,7 +512,7 @@ func writeRSS(cfg *config.Config, site *render.Site, posts []*content.Post, cove
 	f := &feed.Feed{
 		Title:       site.Title,
 		Description: "Recent content in Posts on " + site.Title,
-		Link:        site.URL + "/posts",
+		Link:        site.URL + "/posts/",
 		SelfLink:    site.URL + "/posts/rss.xml",
 		Language:    "en-us",
 		LastBuild:   time.Now(),
@@ -649,9 +649,18 @@ func defaultSEO(site *render.Site) render.SEO {
 		Sitemap:         site.URL + "/sitemap-index.xml",
 		RSSURL:          site.URL + "/posts/rss.xml",
 		RSSTitle:        site.Title,
-		TwitterHandle:   site.Twitter,
+		TwitterHandle:   twitterCreator(site.Twitter),
 		TwitterCardType: "summary_large_image",
 	}
+}
+
+// twitterCreator returns the handle as twitter:creator expects it, with a
+// leading @. An empty handle stays empty.
+func twitterCreator(handle string) string {
+	if handle == "" || strings.HasPrefix(handle, "@") {
+		return handle
+	}
+	return "@" + handle
 }
 
 func seoForHome(site *render.Site) render.SEO {

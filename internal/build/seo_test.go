@@ -248,4 +248,15 @@ func TestWriteRSSLimit(t *testing.T) {
 	if !strings.Contains(feed, "/posts/c/") || strings.Contains(feed, "/posts/a/") {
 		t.Errorf("rss_items 2 must keep the newest posts:\n%s", feed)
 	}
+	if !strings.Contains(feed, "<link>https://example.com/posts/</link>") {
+		t.Errorf("channel link must end in a slash:\n%s", feed)
+	}
+}
+
+func TestTwitterCreator(t *testing.T) {
+	for in, want := range map[string]string{"ana": "@ana", "@ana": "@ana", "": ""} {
+		if got := twitterCreator(in); got != want {
+			t.Errorf("twitterCreator(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
