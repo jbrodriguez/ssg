@@ -37,9 +37,9 @@ type Item struct {
 // bodies and an atom:link self-reference.
 func (f *Feed) WriteRSS(w io.Writer) error {
 	doc := rssDoc{
-		Version:    rssVersion,
-		AtomNS:     nsAtom,
-		ContentNS:  nsContent,
+		Version:   rssVersion,
+		AtomNS:    nsAtom,
+		ContentNS: nsContent,
 		Channel: rssChannel{
 			Title:       f.Title,
 			Description: f.Description,
@@ -81,11 +81,11 @@ func (f *Feed) WriteRSS(w io.Writer) error {
 
 // XML marshaling shapes.
 type rssDoc struct {
-	XMLName    xml.Name   `xml:"rss"`
-	Version    string     `xml:"version,attr"`
-	AtomNS     string     `xml:"xmlns:atom,attr"`
-	ContentNS  string     `xml:"xmlns:content,attr"`
-	Channel    rssChannel `xml:"channel"`
+	XMLName   xml.Name   `xml:"rss"`
+	Version   string     `xml:"version,attr"`
+	AtomNS    string     `xml:"xmlns:atom,attr"`
+	ContentNS string     `xml:"xmlns:content,attr"`
+	Channel   rssChannel `xml:"channel"`
 }
 
 type rssChannel struct {

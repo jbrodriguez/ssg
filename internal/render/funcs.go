@@ -20,13 +20,13 @@ import (
 // templates live here.
 func (r *Renderer) funcMap() template.FuncMap {
 	return template.FuncMap{
-		"fmtDate":  fmtDate,
-		"isoDate":  isoDate,
-		"shareURL": r.shareURL,
-		"absURL":   r.absURL,
-		"relURL":   relURL,
-		"hasTag":   hasTag,
-		"safeHTML": safeHTML,
+		"fmtDate":   fmtDate,
+		"isoDate":   isoDate,
+		"shareURL":  r.shareURL,
+		"absURL":    r.absURL,
+		"relURL":    relURL,
+		"hasTag":    hasTag,
+		"safeHTML":  safeHTML,
 		"cover":     r.cover,
 		"thumb":     r.thumb,
 		"thumbLazy": r.thumbLazy,
@@ -34,12 +34,12 @@ func (r *Renderer) funcMap() template.FuncMap {
 		"cardLazy":  cardLazy,
 		"picture":   r.picture,
 		"asset":     r.asset,
-		"dict":     dict,
-		"now":      time.Now,
-		"year":     func(t time.Time) int { return t.Year() },
-		"sub":      func(a, b int) int { return a - b },
-		"add":      func(a, b int) int { return a + b },
-		"seq":      seq,
+		"dict":      dict,
+		"now":       time.Now,
+		"year":      func(t time.Time) int { return t.Year() },
+		"sub":       func(a, b int) int { return a - b },
+		"add":       func(a, b int) int { return a + b },
+		"seq":       seq,
 	}
 }
 
