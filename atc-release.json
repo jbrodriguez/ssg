@@ -1,0 +1,6 @@
+{
+  "name": "ssg",
+  "version": "--version",
+  "files": {"darwin/arm64": "bin/ssg-darwin-arm64"},
+  "install": {"darwin": [{"path": "~/.local/bin/ssg", "by": "runner"}]}
+}
